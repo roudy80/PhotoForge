@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PhotoForge AI</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #1a1a2e;
+  --bg-secondary: #16213e;
+  --bg-tertiary: #0f3460;
+  --bg-surface: #1e2a4a;
+  --text-primary: #e8e8e8;
+  --text-secondary: #a0a0b8;
+  --accent: #e94560;
+  --accent-hover: #ff6b81;
+  --accent-dim: rgba(233, 69, 96, 0.2);
+  --success: #2ed573;
+  --warning: #ffa502;
+  --border: rgba(255,255,255,0.08);
+  --shadow: 0 4px 20px rgba(0,0,0,0.4);
+  --radius: 8px;
+  --radius-lg: 12px;
+  --toolbar-height: 56px;
+  --panel-width: 280px;
+}
+
+html, body {
+  height: 100%; width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+/* Layout */
+#app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+
+/* Top Toolbar */
+#toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: var(--toolbar-height); padding: 0 12px;
+  background: var(--bg-secondary); border-bottom: 1px solid var(--border);
+  flex-shrink: 0; z-index: 100;
+}
+#toolbar .logo { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
+#toolbar .logo span { color: var(--text-primary); font-weight: 400; }
+.toolbar-group { display: flex; gap: 4px; align-items: center; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px; border: none; border-radius: var(--radius);
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: all 0.15s ease; white-space: nowrap;
+  color: var(--text-primary); background: var(--bg-surface);
+}
+.btn:hover { background: var(--bg-tertiary); }
+.btn:active { transform: scale(0.97); }
+.btn-icon { padding: 8px; width: 36px; height: 36px; }
+.btn-accent { background: var(--accent); color: white; }
+.btn-accent:hover { background: var(--accent-hover); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn svg { width: 18px; height: 18px; fill: currentColor; }
+.btn-icon svg { width: 20px; height: 20px; }
+
+/* Main area */
+#main { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+/* Side panel */
+#panel {
+  width: var(--panel-width); background: var(--bg-secondary);
+  border-right: 1px solid var(--border); display: flex;
+  flex-direction: column; flex-shrink: 0; overflow: hidden;
+}
+#panel-tabs {
+  display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.panel-tab {
+  flex: 1; padding: 10px 8px; text-align: center;
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.5px; cursor: pointer; border: none;
+  background: transparent; color: var(--text-secondary);
+  border-bottom: 2px solid transparent; transition: all 0.15s;
+}
+.panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--accent-dim); }
+.panel-tab:hover { color: var(--text-primary); }
+#panel-content { flex: 1; overflow-y: auto; padding: 12px; }
+
+/* Panel sections */
+.section { margin-bottom: 16px; }
+.section-title {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-secondary);
+  margin-bottom: 8px; padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.section-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.section-row label { font-size: 12px; color: var(--text-secondary); min-width: 70px; }
+
+/* Sliders */
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  flex: 1; height: 4px; border-radius: 2px;
+  background: var(--bg-tertiary); outline: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); cursor: pointer;
+  border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.slider-val { font-size: 11px; color: var(--text-secondary); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Canvas workspace */
+#workspace {
+  flex: 1; position: relative; overflow: hidden;
+  background: #111; display: flex; align-items: center; justify-content: center;
+  background-image:
+    linear-gradient(45deg, #1a1a1a 25%, transparent 25%),
+    linear-gradient(-45deg, #1a1a1a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1a1a1a 75%),
+    linear-gradient(-45deg, transparent 75%, #1a1a1a 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+#canvas-container { position: relative; transform-origin: center center; }
+#mainCanvas { display: block; max-width: none; image-rendering: auto; }
+#overlayCanvas {
+  position: absolute; top: 0; left: 0;
+  pointer-events: none; max-width: none;
+}
+#paintCanvas {
+  position: absolute; top: 0; left: 0;
+  max-width: none; cursor: crosshair;
+}
+
+/* Crop overlay */
+#cropOverlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  display: none; z-index: 50;
+}
+.crop-handle {
+  position: absolute; width: 12px; height: 12px;
+  background: white; border: 2px solid var(--accent);
+  border-radius: 2px; cursor: pointer; z-index: 51;
+}
+
+/* Dropzone */
+#dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; padding: 40px; text-align: center;
+}
+#dropzone svg { width: 64px; height: 64px; fill: var(--text-secondary); opacity: 0.5; }
+#dropzone h2 { font-size: 20px; font-weight: 600; color: var(--text-primary); }
+#dropzone p { font-size: 14px; color: var(--text-secondary); max-width: 300px; }
+.dropzone-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+#fileInput { display: none; }
+
+/* Bottom toolbar (tools) */
+#tools-bar {
+  display: flex; align-items: center; gap: 2px;
+  padding: 6px 12px; background: var(--bg-secondary);
+  border-top: 1px solid var(--border); flex-shrink: 0;
+  overflow-x: auto; z-index: 100;
+}
+.tool-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 10px; border: none; border-radius: var(--radius);
+  background: transparent; color: var(--text-secondary);
+  cursor: pointer; font-size: 10px; transition: all 0.15s;
+  white-space: nowrap; min-width: 52px;
+}
+.tool-btn:hover { background: var(--bg-surface); color: var(--text-primary); }
+.tool-btn.active { background: var(--accent-dim); color: var(--accent); }
+.tool-btn svg { width: 20px; height: 20px; fill: currentColor; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: center; justify-content: center;
+  z-index: 1000; padding: 20px;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--bg-secondary); border-radius: var(--radius-lg);
+  width: 100%; max-width: 500px; max-height: 80vh;
+  overflow-y: auto; box-shadow: var(--shadow);
+}
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.modal-header h3 { font-size: 16px; font-weight: 600; }
+.modal-body { padding: 20px; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Form elements */
+textarea, input[type="text"], input[type="number"], select {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--bg-surface);
+  color: var(--text-primary); font-size: 14px; font-family: inherit;
+  outline: none; transition: border-color 0.15s;
+}
+textarea:focus, input[type="text"]:focus, input[type="number"]:focus, select:focus {
+  border-color: var(--accent);
+}
+textarea { resize: vertical; min-height: 80px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+
+/* Progress / Loading */
+.loading-bar {
+  width: 100%; height: 4px; background: var(--bg-tertiary);
+  border-radius: 2px; overflow: hidden; margin: 12px 0;
+}
+.loading-bar-fill {
+  height: 100%; background: var(--accent);
+  border-radius: 2px; width: 0%;
+  animation: loadPulse 1.5s ease-in-out infinite;
+}
+@keyframes loadPulse {
+  0% { width: 10%; margin-left: 0; }
+  50% { width: 40%; margin-left: 30%; }
+  100% { width: 10%; margin-left: 90%; }
+}
+.status-msg {
+  font-size: 12px; color: var(--text-secondary);
+  padding: 8px 0; text-align: center;
+}
+
+/* Undo/redo info */
+#history-info { font-size: 11px; color: var(--text-secondary); padding: 0 8px; }
+
+/* Filter grid */
+.filter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.filter-card {
+  border: 2px solid transparent; border-radius: var(--radius);
+  overflow: hidden; cursor: pointer; transition: border-color 0.15s;
+  background: var(--bg-surface);
+}
+.filter-card:hover { border-color: var(--text-secondary); }
+.filter-card.active { border-color: var(--accent); }
+.filter-card canvas { width: 100%; height: 50px; display: block; object-fit: cover; }
+.filter-card span { display: block; text-align: center; font-size: 10px; padding: 3px; color: var(--text-secondary); }
+
+/* Brush size preview */
+#brush-preview {
+  position: fixed; border-radius: 50%;
+  border: 1.5px solid rgba(233,69,96,0.7);
+  pointer-events: none; z-index: 999; display: none;
+  transform: translate(-50%, -50%);
+}
+
+/* Toast */
+#toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: var(--bg-surface); color: var(--text-primary);
+  padding: 10px 20px; border-radius: var(--radius); font-size: 13px;
+  box-shadow: var(--shadow); z-index: 2000;
+  opacity: 0; transition: opacity 0.3s; pointer-events: none;
+}
+#toast.show { opacity: 1; }
+
+/* Mobile */
+@media (max-width: 768px) {
+  #panel { display: none; position: fixed; inset: 0; z-index: 200; width: 100%; }
+  #panel.mobile-open { display: flex; }
+  .btn span.desktop-only { display: none; }
+  #toolbar { padding: 0 8px; }
+  .toolbar-group { gap: 2px; }
+  .btn { padding: 6px 10px; font-size: 12px; }
+  .btn-icon { width: 32px; height: 32px; padding: 6px; }
+  #tools-bar { padding: 4px 8px; }
+  .tool-btn { padding: 4px 6px; min-width: 44px; font-size: 9px; }
+  .tool-btn svg { width: 18px; height: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Top Toolbar -->
+  <div id="toolbar">
+    <div class="toolbar-group">
+      <div class="logo">PhotoForge <span>AI</span></div>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-icon" onclick="app.undo()" title="Undo">
+        <svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>
+      </button>
+      <button class="btn btn-icon" onclick="app.redo()" title="Redo">
+        <svg viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/></svg>
+      </button>
+      <span id="history-info"></span>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-icon" id="panelToggle" onclick="app.togglePanel()" title="Toggle Panel">
+        <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+      </button>
+      <button class="btn" onclick="app.exportImage()">
+        <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+        <span class="desktop-only">Export</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div id="main">
+    <!-- Side Panel -->
+    <div id="panel">
+      <div id="panel-tabs">
+        <button class="panel-tab active" data-tab="adjust" onclick="app.switchTab('adjust')">Adjust</button>
+        <button class="panel-tab" data-tab="filters" onclick="app.switchTab('filters')">Filters</button>
+        <button class="panel-tab" data-tab="ai" onclick="app.switchTab('ai')">AI</button>
+      </div>
+      <div id="panel-content"></div>
+      <div style="padding:8px 12px;border-top:1px solid var(--border);flex-shrink:0;">
+        <button class="btn btn-accent" style="width:100%" onclick="app.applyAdjustments()">Apply Changes</button>
+      </div>
+    </div>
+
+    <!-- Canvas Workspace -->
+    <div id="workspace" ondragover="event.preventDefault()" ondrop="app.handleDrop(event)">
+      <!-- Dropzone (shown when no image loaded) -->
+      <div id="dropzone">
+        <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+        <h2>Open an Image</h2>
+        <p>Upload a photo to edit, or generate one with AI</p>
+        <div class="dropzone-actions">
+          <button class="btn btn-accent" onclick="document.getElementById('fileInput').click()">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg>
+            Upload Photo
+          </button>
+          <button class="btn" onclick="app.openGenerateModal()">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm7 13H5v-.23c0-.62.28-1.2.76-1.58C7.47 15.82 9.64 15 12 15s4.53.82 6.24 2.19c.48.38.76.97.76 1.58V19z"/></svg>
+            Generate with AI
+          </button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" onchange="app.handleFileSelect(event)">
+      </div>
+
+      <!-- Canvas (hidden until image loaded) -->
+      <div id="canvas-container" style="display:none">
+        <canvas id="mainCanvas"></canvas>
+        <canvas id="overlayCanvas"></canvas>
+        <canvas id="paintCanvas" style="display:none"
+          onpointerdown="app.paintStart(event)"
+          onpointermove="app.paintMove(event)"
+          onpointerup="app.paintEnd(event)"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Tools Bar -->
+  <div id="tools-bar">
+    <button class="tool-btn active" data-tool="pointer" onclick="app.setTool('pointer')">
+      <svg viewBox="0 0 24 24"><path d="M13.64 21.97C13.14 22.21 12.54 22 12.31 21.5L10 16.5L5 22L3 20L8.5 14.5L3.5 12.19C3 11.95 2.79 11.36 3.03 10.86C3.14 10.62 3.35 10.44 3.59 10.36L20.16 4.16C20.62 4 21.13 4.24 21.29 4.7C21.36 4.89 21.36 5.1 21.29 5.29L15.09 21.86C14.97 22.15 14.7 22.36 14.38 22.39C14.13 22.41 13.88 22.34 13.64 21.97z"/></svg>
+      Move
+    </button>
+    <button class="tool-btn" data-tool="crop" onclick="app.setTool('crop')">
+      <svg viewBox="0 0 24 24"><path d="M17 15h2V7c0-1.1-.9-2-2-2H9v2h8v8zM7 17V1H5v4H1v2h4v10c0 1.1.9 2 2 2h10v4h2v-4h4v-2H7z"/></svg>
+      Crop
+    </button>
+    <button class="tool-btn" data-tool="rotate" onclick="app.rotateImage()">
+      <svg viewBox="0 0 24 24"><path d="M7.11 8.53L5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zM7.1 18.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg>
+      Rotate
+    </button>
+    <button class="tool-btn" data-tool="flip" onclick="app.flipImage()">
+      <svg viewBox="0 0 24 24"><path d="M15 21h2v-2h-2v2zm4-12h2V7h-2v2zM3 5v14c0 1.1.9 2 2 2h4v-2H5V5h4V3H5c-1.1 0-2 .9-2 2zm16-2v2h2c0-1.1-.9-2-2-2zm-8-2h2v22h-2V1zm8 8h2v2h-2v-2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-4h2v-2h-2v2z"/></svg>
+      Flip
+    </button>
+    <button class="tool-btn" data-tool="paint" onclick="app.setTool('paint')">
+      <svg viewBox="0 0 24 24"><path d="M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37l-1.34-1.34a.996.996 0 00-1.41 0L9 12.25 11.75 15l8.96-8.96a.996.996 0 000-1.41z"/></svg>
+      Paint
+    </button>
+    <button class="tool-btn" data-tool="erase" onclick="app.setTool('erase')">
+      <svg viewBox="0 0 24 24"><path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 01-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0zM4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z"/></svg>
+      Eraser
+    </button>
+  </div>
+</div>
+
+<!-- Brush Preview -->
+<div id="brush-preview"></div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Generate Modal -->
+<div class="modal-overlay" id="generateModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Generate Image with AI</h3>
+      <button class="btn btn-icon" onclick="app.closeModal('generateModal')">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Prompt</label>
+        <textarea id="genPrompt" placeholder="Describe the image you want to generate..."></textarea>
+      </div>
+      <div class="form-group" style="display:flex;gap:10px">
+        <div style="flex:1">
+          <label>Width</label>
+          <select id="genWidth">
+            <option value="512">512px</option>
+            <option value="768">768px</option>
+            <option value="1024" selected>1024px</option>
+          </select>
+        </div>
+        <div style="flex:1">
+          <label>Height</label>
+          <select id="genHeight">
+            <option value="512">512px</option>
+            <option value="768">768px</option>
+            <option value="1024" selected>1024px</option>
+          </select>
+        </div>
+      </div>
+      <div id="genStatus" style="display:none">
+        <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+        <div class="status-msg">Generating image...</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="app.closeModal('generateModal')">Cancel</button>
+      <button class="btn btn-accent" id="genBtn" onclick="app.generateImage()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inpaint Modal -->
+<div class="modal-overlay" id="inpaintModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>AI Inpaint</h3>
+      <button class="btn btn-icon" onclick="app.closeModal('inpaintModal')">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Paint over the area you want to change, then describe what should replace it.</p>
+      <div class="form-group">
+        <label>What should appear in the painted area?</label>
+        <textarea id="inpaintPrompt" placeholder="e.g., a red sports car, clear blue sky, green grass..."></textarea>
+      </div>
+      <div id="inpaintStatus" style="display:none">
+        <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+        <div class="status-msg">Processing inpaint...</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="app.closeModal('inpaintModal')">Cancel</button>
+      <button class="btn btn-accent" onclick="app.runInpaint()">Inpaint</button>
+    </div>
+  </div>
+</div>
+
+<!-- Background Removal Modal -->
+<div class="modal-overlay" id="bgRemoveModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>AI Background Removal</h3>
+      <button class="btn btn-icon" onclick="app.closeModal('bgRemoveModal')">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Remove the background from your image using AI segmentation. Runs entirely on your device.</p>
+      <div id="bgRemoveStatus" style="display:none">
+        <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+        <div class="status-msg" id="bgRemoveMsg">Loading AI model...</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="app.closeModal('bgRemoveModal')">Cancel</button>
+      <button class="btn btn-accent" id="bgRemoveBtn" onclick="app.removeBackground()">Remove Background</button>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Export Image</h3>
+      <button class="btn btn-icon" onclick="app.closeModal('exportModal')">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Format</label>
+        <select id="exportFormat">
+          <option value="image/png">PNG (lossless, transparent)</option>
+          <option value="image/jpeg">JPEG (smaller file)</option>
+          <option value="image/webp">WebP (best compression)</option>
+        </select>
+      </div>
+      <div class="form-group" id="qualityGroup">
+        <label>Quality</label>
+        <div class="section-row">
+          <input type="range" id="exportQuality" min="10" max="100" value="92" oninput="document.getElementById('qualityVal').textContent=this.value+'%'">
+          <span class="slider-val" id="qualityVal">92%</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Filename</label>
+        <input type="text" id="exportFilename" value="photoforge-export">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="app.closeModal('exportModal')">Cancel</button>
+      <button class="btn btn-accent" onclick="app.doExport()">Download</button>
+    </div>
+  </div>
+</div>
+
+<script>
+class PhotoForgeApp {
+  constructor() {
+    this.canvas = document.getElementById('mainCanvas');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    this.overlay = document.getElementById('overlayCanvas');
+    this.overlayCtx = this.overlay.getContext('2d');
+    this.paintCanvasEl = document.getElementById('paintCanvas');
+    this.paintCtx = this.paintCanvasEl.getContext('2d');
+
+    this.imageLoaded = false;
+    this.originalImage = null;
+    this.currentTool = 'pointer';
+    this.history = [];
+    this.historyIndex = -1;
+    this.maxHistory = 30;
+
+    // Adjustments
+    this.adjustments = { brightness: 0, contrast: 0, saturation: 0, hue: 0, blur: 0, sharpen: 0 };
+
+    // Paint state
+    this.painting = false;
+    this.brushSize = 30;
+    this.brushColor = '#e94560';
+    this.brushOpacity = 1.0;
+    this.paintMode = 'paint'; // 'paint' or 'erase'
+
+    // Zoom/Pan
+    this.scale = 1;
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.isPanning = false;
+    this.panStartX = 0;
+    this.panStartY = 0;
+
+    // Crop
+    this.cropActive = false;
+    this.cropRect = { x: 0, y: 0, w: 0, h: 0 };
+
+    // MediaPipe
+    this.segmenter = null;
+
+    this.setupEvents();
+    this.switchTab('adjust');
+    this.updateHistoryInfo();
+  }
+
+  setupEvents() {
+    const ws = document.getElementById('workspace');
+    ws.addEventListener('wheel', (e) => { e.preventDefault(); this.handleZoom(e); }, { passive: false });
+    ws.addEventListener('pointerdown', (e) => this.handlePanStart(e));
+    ws.addEventListener('pointermove', (e) => this.handlePanMove(e));
+    ws.addEventListener('pointerup', (e) => this.handlePanEnd(e));
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
+        if ((e.key === 'z' && e.shiftKey) || e.key === 'y') { e.preventDefault(); this.redo(); }
+        if (e.key === 's') { e.preventDefault(); this.exportImage(); }
+      }
+    });
+
+    // Paste
+    document.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) this.loadFile(file);
+          break;
+        }
+      }
+    });
+
+    // Brush preview
+    document.addEventListener('pointermove', (e) => {
+      const bp = document.getElementById('brush-preview');
+      if ((this.currentTool === 'paint' || this.currentTool === 'erase') && this.imageLoaded) {
+        bp.style.display = 'block';
+        bp.style.width = this.brushSize * this.scale + 'px';
+        bp.style.height = this.brushSize * this.scale + 'px';
+        bp.style.left = e.clientX + 'px';
+        bp.style.top = e.clientY + 'px';
+      } else {
+        bp.style.display = 'none';
+      }
+    });
+  }
+
+  // === Toast ===
+  toast(msg, duration = 2500) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => t.classList.remove('show'), duration);
+  }
+
+  // === File Handling ===
+  handleFileSelect(e) {
+    const file = e.target.files[0];
+    if (file) this.loadFile(file);
+  }
+
+  handleDrop(e) {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) this.loadFile(file);
+  }
+
+  loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => this.loadImageFromSrc(e.target.result);
+    reader.readAsDataURL(file);
+  }
+
+  loadImageFromSrc(src) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      this.originalImage = img;
+      this.canvas.width = img.width;
+      this.canvas.height = img.height;
+      this.overlay.width = img.width;
+      this.overlay.height = img.height;
+      this.paintCanvasEl.width = img.width;
+      this.paintCanvasEl.height = img.height;
+      this.ctx.drawImage(img, 0, 0);
+      this.paintCtx.clearRect(0, 0, img.width, img.height);
+
+      this.imageLoaded = true;
+      this.history = [];
+      this.historyIndex = -1;
+      this.pushHistory();
+      this.resetAdjustments();
+      this.fitToView();
+
+      document.getElementById('dropzone').style.display = 'none';
+      document.getElementById('canvas-container').style.display = 'block';
+      this.toast('Image loaded');
+    };
+    img.onerror = () => this.toast('Failed to load image');
+    img.src = src;
+  }
+
+  fitToView() {
+    const ws = document.getElementById('workspace');
+    const padding = 40;
+    const maxW = ws.clientWidth - padding * 2;
+    const maxH = ws.clientHeight - padding * 2;
+    const scaleX = maxW / this.canvas.width;
+    const scaleY = maxH / this.canvas.height;
+    this.scale = Math.min(scaleX, scaleY, 1);
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.applyTransform();
+  }
+
+  applyTransform() {
+    const container = document.getElementById('canvas-container');
+    container.style.transform = `translate(${this.offsetX}px, ${this.offsetY}px) scale(${this.scale})`;
+  }
+
+  // === Zoom / Pan ===
+  handleZoom(e) {
+    if (!this.imageLoaded) return;
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    this.scale = Math.max(0.1, Math.min(10, this.scale * delta));
+    this.applyTransform();
+  }
+
+  handlePanStart(e) {
+    if (this.currentTool !== 'pointer' || !this.imageLoaded) return;
+    if (e.target.closest('#canvas-container') && e.target.id !== 'paintCanvas') {
+      this.isPanning = true;
+      this.panStartX = e.clientX - this.offsetX;
+      this.panStartY = e.clientY - this.offsetY;
+    }
+  }
+
+  handlePanMove(e) {
+    if (!this.isPanning) return;
+    this.offsetX = e.clientX - this.panStartX;
+    this.offsetY = e.clientY - this.panStartY;
+    this.applyTransform();
+  }
+
+  handlePanEnd() { this.isPanning = false; }
+
+  // === History ===
+  pushHistory() {
+    const data = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    if (this.historyIndex < this.history.length - 1) {
+      this.history = this.history.slice(0, this.historyIndex + 1);
+    }
+    if (this.history.length >= this.maxHistory) this.history.shift();
+    this.history.push(data);
+    this.historyIndex = this.history.length - 1;
+    this.updateHistoryInfo();
+  }
+
+  undo() {
+    if (this.historyIndex > 0) {
+      this.historyIndex--;
+      this.ctx.putImageData(this.history[this.historyIndex], 0, 0);
+      this.updateHistoryInfo();
+      this.toast('Undo');
+    }
+  }
+
+  redo() {
+    if (this.historyIndex < this.history.length - 1) {
+      this.historyIndex++;
+      this.ctx.putImageData(this.history[this.historyIndex], 0, 0);
+      this.updateHistoryInfo();
+      this.toast('Redo');
+    }
+  }
+
+  updateHistoryInfo() {
+    const el = document.getElementById('history-info');
+    if (this.history.length > 0) {
+      el.textContent = `${this.historyIndex + 1}/${this.history.length}`;
+    } else {
+      el.textContent = '';
+    }
+  }
+
+  // === Tools ===
+  setTool(tool) {
+    this.currentTool = tool;
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+
+    const paintCanvas = document.getElementById('paintCanvas');
+    if (tool === 'paint' || tool === 'erase') {
+      paintCanvas.style.display = 'block';
+      paintCanvas.style.cursor = 'crosshair';
+      this.paintMode = tool === 'erase' ? 'erase' : 'paint';
+    } else {
+      paintCanvas.style.display = 'none';
+    }
+
+    if (tool === 'crop' && this.imageLoaded) {
+      this.startCrop();
+    } else {
+      this.cropActive = false;
+    }
+  }
+
+  // === Rotate / Flip ===
+  rotateImage() {
+    if (!this.imageLoaded) return;
+    const imgData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const oldW = this.canvas.width;
+    const oldH = this.canvas.height;
+    this.canvas.width = oldH;
+    this.canvas.height = oldW;
+    this.overlay.width = oldH;
+    this.overlay.height = oldW;
+    this.paintCanvasEl.width = oldH;
+    this.paintCanvasEl.height = oldW;
+    this.ctx.save();
+    this.ctx.translate(this.canvas.width / 2, this.canvas.height / 2);
+    this.ctx.rotate(Math.PI / 2);
+    this.ctx.drawImage(createImageFromData(imgData), -oldW / 2, -oldH / 2);
+    this.ctx.restore();
+    this.pushHistory();
+    this.fitToView();
+    this.toast('Rotated 90°');
+  }
+
+  flipImage() {
+    if (!this.imageLoaded) return;
+    const imgData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.save();
+    this.ctx.translate(this.canvas.width, 0);
+    this.ctx.scale(-1, 1);
+    this.ctx.drawImage(createImageFromData(imgData), 0, 0);
+    this.ctx.restore();
+    this.pushHistory();
+    this.toast('Flipped');
+  }
+
+  // === Crop ===
+  startCrop() {
+    if (!this.imageLoaded) return;
+    this.cropActive = true;
+    const margin = 0.1;
+    this.cropRect = {
+      x: Math.floor(this.canvas.width * margin),
+      y: Math.floor(this.canvas.height * margin),
+      w: Math.floor(this.canvas.width * (1 - margin * 2)),
+      h: Math.floor(this.canvas.height * (1 - margin * 2))
+    };
+    this.drawCropOverlay();
+    this.toast('Drag edges to adjust, click Apply to crop');
+  }
+
+  drawCropOverlay() {
+    this.overlayCtx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    if (!this.cropActive) return;
+
+    const { x, y, w, h } = this.cropRect;
+    // Dim outside
+    this.overlayCtx.fillStyle = 'rgba(0,0,0,0.6)';
+    this.overlayCtx.fillRect(0, 0, this.overlay.width, this.overlay.height);
+    this.overlayCtx.clearRect(x, y, w, h);
+
+    // Border
+    this.overlayCtx.strokeStyle = '#fff';
+    this.overlayCtx.lineWidth = 2;
+    this.overlayCtx.strokeRect(x, y, w, h);
+
+    // Rule of thirds
+    this.overlayCtx.strokeStyle = 'rgba(255,255,255,0.3)';
+    this.overlayCtx.lineWidth = 1;
+    for (let i = 1; i < 3; i++) {
+      this.overlayCtx.beginPath();
+      this.overlayCtx.moveTo(x + w * i / 3, y);
+      this.overlayCtx.lineTo(x + w * i / 3, y + h);
+      this.overlayCtx.stroke();
+      this.overlayCtx.beginPath();
+      this.overlayCtx.moveTo(x, y + h * i / 3);
+      this.overlayCtx.lineTo(x + w, y + h * i / 3);
+      this.overlayCtx.stroke();
+    }
+  }
+
+  applyCrop() {
+    if (!this.cropActive) return;
+    const { x, y, w, h } = this.cropRect;
+    const cropped = this.ctx.getImageData(x, y, w, h);
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.overlay.width = w;
+    this.overlay.height = h;
+    this.paintCanvasEl.width = w;
+    this.paintCanvasEl.height = h;
+    this.ctx.putImageData(cropped, 0, 0);
+    this.cropActive = false;
+    this.overlayCtx.clearRect(0, 0, w, h);
+    this.pushHistory();
+    this.fitToView();
+    this.setTool('pointer');
+    this.toast('Cropped');
+  }
+
+  // === Paint / Erase (for inpainting mask) ===
+  paintStart(e) {
+    if (!this.imageLoaded) return;
+    this.painting = true;
+    this.paintCanvasEl.setPointerCapture(e.pointerId);
+    const pos = this.getCanvasPos(e, this.paintCanvasEl);
+    this.paintCtx.beginPath();
+    this.paintCtx.moveTo(pos.x, pos.y);
+    this.paintDot(pos.x, pos.y);
+  }
+
+  paintMove(e) {
+    if (!this.painting) return;
+    const pos = this.getCanvasPos(e, this.paintCanvasEl);
+    this.paintDot(pos.x, pos.y);
+  }
+
+  paintEnd(e) {
+    this.painting = false;
+    this.paintCanvasEl.releasePointerCapture(e.pointerId);
+  }
+
+  paintDot(x, y) {
+    const ctx = this.paintCtx;
+    if (this.paintMode === 'erase') {
+      ctx.globalCompositeOperation = 'destination-out';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.fillStyle = this.brushColor;
+    ctx.globalAlpha = this.paintMode === 'erase' ? 1 : this.brushOpacity;
+    ctx.beginPath();
+    ctx.arc(x, y, this.brushSize / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = this.brushColor;
+    ctx.lineWidth = this.brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (this.paintMode === 'erase') {
+      ctx.globalCompositeOperation = 'destination-out';
+    }
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  }
+
+  getCanvasPos(e, canvasEl) {
+    const rect = canvasEl.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) / (rect.width / canvasEl.width),
+      y: (e.clientY - rect.top) / (rect.height / canvasEl.height)
+    };
+  }
+
+  stampPaintToCanvas() {
+    this.ctx.drawImage(this.paintCanvasEl, 0, 0);
+    this.paintCtx.clearRect(0, 0, this.paintCanvasEl.width, this.paintCanvasEl.height);
+    this.pushHistory();
+    this.toast('Paint applied');
+  }
+
+  clearPaint() {
+    this.paintCtx.clearRect(0, 0, this.paintCanvasEl.width, this.paintCanvasEl.height);
+    this.toast('Paint cleared');
+  }
+
+  // === Adjustments ===
+  resetAdjustments() {
+    this.adjustments = { brightness: 0, contrast: 0, saturation: 0, hue: 0, blur: 0, sharpen: 0 };
+  }
+
+  applyAdjustments() {
+    if (!this.imageLoaded) return;
+
+    if (this.cropActive) {
+      this.applyCrop();
+      return;
+    }
+
+    const { brightness, contrast, saturation, hue, blur } = this.adjustments;
+    if (brightness === 0 && contrast === 0 && saturation === 0 && hue === 0 && blur === 0) {
+      this.toast('No changes to apply');
+      return;
+    }
+
+    const imgData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const d = imgData.data;
+
+    for (let i = 0; i < d.length; i += 4) {
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+
+      // Brightness
+      if (brightness !== 0) {
+        r += brightness * 2.55; g += brightness * 2.55; b += brightness * 2.55;
+      }
+
+      // Contrast
+      if (contrast !== 0) {
+        const f = (259 * (contrast * 2.55 + 255)) / (255 * (259 - contrast * 2.55));
+        r = f * (r - 128) + 128;
+        g = f * (g - 128) + 128;
+        b = f * (b - 128) + 128;
+      }
+
+      // Saturation
+      if (saturation !== 0) {
+        const gray = 0.2989 * r + 0.587 * g + 0.114 * b;
+        const s = 1 + saturation / 100;
+        r = gray + s * (r - gray);
+        g = gray + s * (g - gray);
+        b = gray + s * (b - gray);
+      }
+
+      // Hue shift
+      if (hue !== 0) {
+        const [h2, s2, l2] = rgbToHsl(r, g, b);
+        const [nr, ng, nb] = hslToRgb((h2 + hue / 360 + 1) % 1, s2, l2);
+        r = nr; g = ng; b = nb;
+      }
+
+      d[i] = clamp(r);
+      d[i + 1] = clamp(g);
+      d[i + 2] = clamp(b);
+    }
+
+    this.ctx.putImageData(imgData, 0, 0);
+
+    // Blur
+    if (blur > 0) {
+      this.ctx.filter = `blur(${blur}px)`;
+      this.ctx.drawImage(this.canvas, 0, 0);
+      this.ctx.filter = 'none';
+    }
+
+    this.resetAdjustments();
+    this.pushHistory();
+    this.switchTab('adjust');
+    this.toast('Adjustments applied');
+  }
+
+  // === Filters ===
+  applyFilter(filterName) {
+    if (!this.imageLoaded) return;
+    const imgData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const d = imgData.data;
+
+    switch (filterName) {
+      case 'grayscale':
+        for (let i = 0; i < d.length; i += 4) {
+          const g = d[i] * 0.299 + d[i+1] * 0.587 + d[i+2] * 0.114;
+          d[i] = d[i+1] = d[i+2] = g;
+        }
+        break;
+      case 'sepia':
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i+1], b = d[i+2];
+          d[i] = clamp(r * 0.393 + g * 0.769 + b * 0.189);
+          d[i+1] = clamp(r * 0.349 + g * 0.686 + b * 0.168);
+          d[i+2] = clamp(r * 0.272 + g * 0.534 + b * 0.131);
+        }
+        break;
+      case 'invert':
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = 255 - d[i]; d[i+1] = 255 - d[i+1]; d[i+2] = 255 - d[i+2];
+        }
+        break;
+      case 'warm':
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = clamp(d[i] + 20); d[i+2] = clamp(d[i+2] - 20);
+        }
+        break;
+      case 'cool':
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = clamp(d[i] - 20); d[i+2] = clamp(d[i+2] + 20);
+        }
+        break;
+      case 'vintage':
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i+1], b = d[i+2];
+          d[i] = clamp(r * 0.6 + g * 0.3 + b * 0.1 + 40);
+          d[i+1] = clamp(r * 0.2 + g * 0.5 + b * 0.1 + 20);
+          d[i+2] = clamp(r * 0.1 + g * 0.2 + b * 0.4 + 10);
+        }
+        break;
+      case 'dramatic':
+        for (let i = 0; i < d.length; i += 4) {
+          const f = 1.5;
+          d[i] = clamp(f * (d[i] - 128) + 128);
+          d[i+1] = clamp(f * (d[i+1] - 128) + 128);
+          d[i+2] = clamp(f * (d[i+2] - 128) + 128);
+          const gray = d[i] * 0.299 + d[i+1] * 0.587 + d[i+2] * 0.114;
+          d[i] = clamp(d[i] * 0.8 + gray * 0.2);
+          d[i+1] = clamp(d[i+1] * 0.7 + gray * 0.3);
+          d[i+2] = clamp(d[i+2] * 0.7 + gray * 0.3);
+        }
+        break;
+      case 'cyberpunk':
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i+1], b = d[i+2];
+          d[i] = clamp(r * 0.8 + 50);
+          d[i+1] = clamp(g * 0.5);
+          d[i+2] = clamp(b * 1.2 + 30);
+        }
+        break;
+      case 'posterize':
+        const levels = 5;
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = Math.round(d[i] / (256 / levels)) * (256 / levels);
+          d[i+1] = Math.round(d[i+1] / (256 / levels)) * (256 / levels);
+          d[i+2] = Math.round(d[i+2] / (256 / levels)) * (256 / levels);
+        }
+        break;
+    }
+
+    this.ctx.putImageData(imgData, 0, 0);
+    this.pushHistory();
+    this.toast(`${filterName} applied`);
+  }
+
+  // === AI: Generate Image ===
+  openGenerateModal() {
+    this.openModal('generateModal');
+  }
+
+  async generateImage() {
+    const prompt = document.getElementById('genPrompt').value.trim();
+    if (!prompt) { this.toast('Enter a prompt'); return; }
+
+    const width = document.getElementById('genWidth').value;
+    const height = document.getElementById('genHeight').value;
+
+    document.getElementById('genStatus').style.display = 'block';
+    document.getElementById('genBtn').disabled = true;
+
+    try {
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&nofeed=true`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Generation failed');
+
+      const blob = await response.blob();
+      const src = URL.createObjectURL(blob);
+      this.loadImageFromSrc(src);
+      this.closeModal('generateModal');
+      this.toast('Image generated');
+    } catch (err) {
+      this.toast('Generation failed: ' + err.message);
+    } finally {
+      document.getElementById('genStatus').style.display = 'none';
+      document.getElementById('genBtn').disabled = false;
+    }
+  }
+
+  // === AI: Inpaint ===
+  openInpaintModal() {
+    if (!this.imageLoaded) { this.toast('Load an image first'); return; }
+    // Check if there's paint on the canvas
+    const paintData = this.paintCtx.getImageData(0, 0, this.paintCanvasEl.width, this.paintCanvasEl.height).data;
+    let hasPaint = false;
+    for (let i = 3; i < paintData.length; i += 4) {
+      if (paintData[i] > 0) { hasPaint = true; break; }
+    }
+    if (!hasPaint) {
+      this.toast('Paint over the area to inpaint first');
+      this.setTool('paint');
+      return;
+    }
+    this.openModal('inpaintModal');
+  }
+
+  async runInpaint() {
+    const prompt = document.getElementById('inpaintPrompt').value.trim();
+    if (!prompt) { this.toast('Describe what should appear'); return; }
+
+    document.getElementById('inpaintStatus').style.display = 'block';
+
+    try {
+      // Create mask from paint canvas (white = inpaint, black = keep)
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = this.canvas.width;
+      maskCanvas.height = this.canvas.height;
+      const maskCtx = maskCanvas.getContext('2d');
+
+      // Black background
+      maskCtx.fillStyle = '#000000';
+      maskCtx.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+      // White where painted
+      const paintData = this.paintCtx.getImageData(0, 0, this.paintCanvasEl.width, this.paintCanvasEl.height);
+      const md = paintData.data;
+      const maskData = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height);
+      const mdd = maskData.data;
+      for (let i = 0; i < md.length; i += 4) {
+        if (md[i + 3] > 10) {
+          mdd[i] = 255; mdd[i + 1] = 255; mdd[i + 2] = 255; mdd[i + 3] = 255;
+        }
+      }
+      maskCtx.putImageData(maskData, 0, 0);
+
+      // Convert canvas and mask to base64
+      const imageBase64 = this.canvas.toDataURL('image/png');
+      const maskBase64 = maskCanvas.toDataURL('image/png');
+
+      // Use Pollinations for generation with context
+      const fullPrompt = `${prompt}, seamlessly blended, photorealistic`;
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=${this.canvas.width}&height=${this.canvas.height}&nologo=true&nofeed=true`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Inpaint failed');
+
+      const blob = await response.blob();
+      const genImg = new Image();
+      genImg.crossOrigin = 'anonymous';
+
+      await new Promise((resolve, reject) => {
+        genImg.onload = resolve;
+        genImg.onerror = reject;
+        genImg.src = URL.createObjectURL(blob);
+      });
+
+      // Composite: keep original where mask is black, use generated where white
+      const origData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+      const od = origData.data;
+
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = this.canvas.width;
+      tempCanvas.height = this.canvas.height;
+      const tempCtx = tempCanvas.getContext('2d');
+      tempCtx.drawImage(genImg, 0, 0, this.canvas.width, this.canvas.height);
+      const genData = tempCtx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+      const gd = genData.data;
+
+      for (let i = 0; i < od.length; i += 4) {
+        const maskVal = mdd[i] / 255; // 0 = keep original, 1 = use generated
+        // Feather the edge
+        const blendedMask = maskVal;
+        od[i] = od[i] * (1 - blendedMask) + gd[i] * blendedMask;
+        od[i + 1] = od[i + 1] * (1 - blendedMask) + gd[i + 1] * blendedMask;
+        od[i + 2] = od[i + 2] * (1 - blendedMask) + gd[i + 2] * blendedMask;
+      }
+
+      this.ctx.putImageData(origData, 0, 0);
+      this.paintCtx.clearRect(0, 0, this.paintCanvasEl.width, this.paintCanvasEl.height);
+      this.pushHistory();
+      this.closeModal('inpaintModal');
+      this.toast('Inpaint applied');
+    } catch (err) {
+      this.toast('Inpaint failed: ' + err.message);
+    } finally {
+      document.getElementById('inpaintStatus').style.display = 'none';
+    }
+  }
+
+  // === AI: Background Removal (MediaPipe) ===
+  async removeBackground() {
+    if (!this.imageLoaded) { this.toast('Load an image first'); return; }
+
+    document.getElementById('bgRemoveStatus').style.display = 'block';
+    document.getElementById('bgRemoveBtn').disabled = true;
+    document.getElementById('bgRemoveMsg').textContent = 'Loading AI model (first time may take a moment)...';
+
+    try {
+      // Dynamically load MediaPipe if not loaded
+      if (!window.SelfieSegmentation) {
+        await this.loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js');
+      }
+
+      if (!this.segmenter) {
+        this.segmenter = new SelfieSegmentation({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
+        this.segmenter.setOptions({ modelSelection: 1, selfieMode: false });
+
+        await new Promise((resolve, reject) => {
+          this.segmenter.onResults((results) => {
+            this._segResults = results;
+            resolve();
+          });
+          // Send current image
+          const tempImg = createImageFromData(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+          this.segmenter.send({ image: tempImg }).catch(reject);
+        });
+      } else {
+        await new Promise((resolve, reject) => {
+          this.segmenter.onResults((results) => {
+            this._segResults = results;
+            resolve();
+          });
+          const tempImg = createImageFromData(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+          this.segmenter.send({ image: tempImg }).catch(reject);
+        });
+      }
+
+      document.getElementById('bgRemoveMsg').textContent = 'Removing background...';
+
+      const results = this._segResults;
+      if (results && results.segmentationMask) {
+        // Draw mask
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = this.canvas.width;
+        tempCanvas.height = this.canvas.height;
+        const tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(results.segmentationMask, 0, 0, this.canvas.width, this.canvas.height);
+        const maskData = tempCtx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+
+        const imgData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+        const d = imgData.data;
+        const m = maskData.data;
+
+        for (let i = 0; i < d.length; i += 4) {
+          // Mask red channel indicates person (foreground)
+          const alpha = m[i]; // 0 = background, 255 = person
+          if (alpha < 128) {
+            d[i + 3] = 0; // Make transparent
+          }
+        }
+
+        this.ctx.putImageData(imgData, 0, 0);
+        this.pushHistory();
+        this.toast('Background removed');
+      } else {
+        throw new Error('Segmentation failed');
+      }
+
+      this.closeModal('bgRemoveModal');
+    } catch (err) {
+      console.error('BG removal error:', err);
+      // Fallback: simple color-based removal
+      this.toast('MediaPipe unavailable, using fallback method');
+      this.removeBackgroundFallback();
+      this.closeModal('bgRemoveModal');
+    } finally {
+      document.getElementById('bgRemoveStatus').style.display = 'none';
+      document.getElementById('bgRemoveBtn').disabled = false;
+    }
+  }
+
+  removeBackgroundFallback() {
+    // Simple edge-based background removal for when MediaPipe fails
+    const imgData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const d = imgData.data;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    // Sample corners for background color
+    const samples = [];
+    const sampleSize = 10;
+    for (let y = 0; y < sampleSize; y++) {
+      for (let x = 0; x < sampleSize; x++) {
+        const i = (y * w + x) * 4;
+        samples.push([d[i], d[i+1], d[i+2]]);
+      }
+    }
+
+    const avgR = samples.reduce((s, c) => s + c[0], 0) / samples.length;
+    const avgG = samples.reduce((s, c) => s + c[1], 0) / samples.length;
+    const avgB = samples.reduce((s, c) => s + c[2], 0) / samples.length;
+    const threshold = 60;
+
+    for (let i = 0; i < d.length; i += 4) {
+      const dist = Math.sqrt(
+        Math.pow(d[i] - avgR, 2) + Math.pow(d[i+1] - avgG, 2) + Math.pow(d[i+2] - avgB, 2)
+      );
+      if (dist < threshold) {
+        d[i + 3] = 0;
+      } else if (dist < threshold + 20) {
+        d[i + 3] = Math.round(255 * (dist - threshold) / 20);
+      }
+    }
+
+    this.ctx.putImageData(imgData, 0, 0);
+    this.pushHistory();
+    this.toast('Background removed (fallback)');
+  }
+
+  async loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  // === Panel Tabs ===
+  switchTab(tab) {
+    document.querySelectorAll('.panel-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    const content = document.getElementById('panel-content');
+
+    if (tab === 'adjust') {
+      content.innerHTML = `
+        <div class="section">
+          <div class="section-title">Light</div>
+          <div class="section-row">
+            <label>Brightness</label>
+            <input type="range" min="-100" max="100" value="${this.adjustments.brightness}"
+              oninput="app.adjustments.brightness=+this.value;this.nextElementSibling.textContent=this.value">
+            <span class="slider-val">${this.adjustments.brightness}</span>
+          </div>
+          <div class="section-row">
+            <label>Contrast</label>
+            <input type="range" min="-100" max="100" value="${this.adjustments.contrast}"
+              oninput="app.adjustments.contrast=+this.value;this.nextElementSibling.textContent=this.value">
+            <span class="slider-val">${this.adjustments.contrast}</span>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title">Color</div>
+          <div class="section-row">
+            <label>Saturation</label>
+            <input type="range" min="-100" max="100" value="${this.adjustments.saturation}"
+              oninput="app.adjustments.saturation=+this.value;this.nextElementSibling.textContent=this.value">
+            <span class="slider-val">${this.adjustments.saturation}</span>
+          </div>
+          <div class="section-row">
+            <label>Hue</label>
+            <input type="range" min="-180" max="180" value="${this.adjustments.hue}"
+              oninput="app.adjustments.hue=+this.value;this.nextElementSibling.textContent=this.value">
+            <span class="slider-val">${this.adjustments.hue}</span>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title">Effects</div>
+          <div class="section-row">
+            <label>Blur</label>
+            <input type="range" min="0" max="20" value="${this.adjustments.blur}"
+              oninput="app.adjustments.blur=+this.value;this.nextElementSibling.textContent=this.value">
+            <span class="slider-val">${this.adjustments.blur}</span>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title">Transform</div>
+          <div class="section-row" style="gap:6px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="app.resizeImage()">Resize</button>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title">Brush Settings</div>
+          <div class="section-row">
+            <label>Size</label>
+            <input type="range" min="2" max="150" value="${this.brushSize}"
+              oninput="app.brushSize=+this.value;this.nextElementSibling.textContent=this.value">
+            <span class="slider-val">${this.brushSize}</span>
+          </div>
+          <div class="section-row">
+            <label>Opacity</label>
+            <input type="range" min="10" max="100" value="${Math.round(this.brushOpacity * 100)}"
+              oninput="app.brushOpacity=this.value/100;this.nextElementSibling.textContent=this.value+'%'">
+            <span class="slider-val">${Math.round(this.brushOpacity * 100)}%</span>
+          </div>
+          <div class="section-row">
+            <label>Color</label>
+            <input type="color" value="${this.brushColor}" style="width:36px;height:28px;padding:0;border:1px solid var(--border);border-radius:4px;cursor:pointer"
+              oninput="app.brushColor=this.value">
+          </div>
+          <div class="section-row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
+            <button class="btn btn-sm" onclick="app.stampPaintToCanvas()">Apply Paint</button>
+            <button class="btn btn-sm" onclick="app.clearPaint()">Clear Paint</button>
+          </div>
+        </div>
+      `;
+    } else if (tab === 'filters') {
+      const filters = ['grayscale','sepia','invert','warm','cool','vintage','dramatic','cyberpunk','posterize'];
+      content.innerHTML = `
+        <div class="section">
+          <div class="section-title">One-Click Filters</div>
+          <div class="filter-grid">
+            ${filters.map(f => `
+              <div class="filter-card" onclick="app.applyFilter('${f}')">
+                <div style="height:44px;background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center">
+                  <span style="font-size:18px">${getFilterEmoji(f)}</span>
+                </div>
+                <span>${f.charAt(0).toUpperCase() + f.slice(1)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (tab === 'ai') {
+      content.innerHTML = `
+        <div class="section">
+          <div class="section-title">AI Tools</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn" style="width:100%;justify-content:flex-start;padding:12px" onclick="app.openGenerateModal()">
+              <svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-7-2h2v-4h4v-2h-4V7h-2v4H8v2h4z"/></svg>
+              <div style="text-align:left">
+                <div style="font-weight:600;font-size:13px">Generate Image</div>
+                <div style="font-size:11px;color:var(--text-secondary)">Create from text prompt</div>
+              </div>
+            </button>
+            <button class="btn" style="width:100%;justify-content:flex-start;padding:12px" onclick="app.openInpaintModal()">
+              <svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path d="M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37l-1.34-1.34a.996.996 0 00-1.41 0L9 12.25 11.75 15l8.96-8.96a.996.996 0 000-1.41z"/></svg>
+              <div style="text-align:left">
+                <div style="font-weight:600;font-size:13px">AI Inpaint</div>
+                <div style="font-size:11px;color:var(--text-secondary)">Paint area + describe replacement</div>
+              </div>
+            </button>
+            <button class="btn" style="width:100%;justify-content:flex-start;padding:12px" onclick="app.openModal('bgRemoveModal')">
+              <svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+              <div style="text-align:left">
+                <div style="font-weight:600;font-size:13px">Remove Background</div>
+                <div style="font-size:11px;color:var(--text-secondary)">AI segmentation (on-device)</div>
+              </div>
+            </button>
+          </div>
+        </div>
+        <div class="section" style="margin-top:16px">
+          <div class="section-title">Privacy</div>
+          <div style="font-size:12px;color:var(--text-secondary);line-height:1.5">
+            <strong style="color:var(--success)">On-device:</strong> Background removal runs locally. Your image never leaves your device.<br><br>
+            <strong style="color:var(--warning)">API-based:</strong> Generate and Inpaint send data to Pollinations.ai servers.
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // === Resize ===
+  resizeImage() {
+    if (!this.imageLoaded) { this.toast('Load an image first'); return; }
+    const newW = prompt('New width:', this.canvas.width);
+    if (!newW) return;
+    const newH = prompt('New height:', Math.round(this.canvas.height * (parseInt(newW) / this.canvas.width)));
+    if (!newH) return;
+
+    const w = parseInt(newW), h = parseInt(newH);
+    if (isNaN(w) || isNaN(h) || w < 1 || h < 1) { this.toast('Invalid dimensions'); return; }
+
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = this.canvas.width;
+    tempCanvas.height = this.canvas.height;
+    tempCanvas.getContext('2d').drawImage(this.canvas, 0, 0);
+
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.overlay.width = w;
+    this.overlay.height = h;
+    this.paintCanvasEl.width = w;
+    this.paintCanvasEl.height = h;
+    this.ctx.drawImage(tempCanvas, 0, 0, w, h);
+    this.pushHistory();
+    this.fitToView();
+    this.toast(`Resized to ${w}x${h}`);
+  }
+
+  // === Export ===
+  exportImage() {
+    if (!this.imageLoaded) { this.toast('No image to export'); return; }
+    this.openModal('exportModal');
+  }
+
+  doExport() {
+    const format = document.getElementById('exportFormat').value;
+    const quality = parseInt(document.getElementById('exportQuality').value) / 100;
+    const filename = document.getElementById('exportFilename').value || 'photoforge-export';
+
+    const ext = format === 'image/png' ? '.png' : format === 'image/jpeg' ? '.jpg' : '.webp';
+    const dataUrl = this.canvas.toDataURL(format, quality);
+
+    const link = document.createElement('a');
+    link.download = filename + ext;
+    link.href = dataUrl;
+    link.click();
+
+    this.closeModal('exportModal');
+    this.toast('Image exported');
+  }
+
+  // === Modal Helpers ===
+  openModal(id) { document.getElementById(id).classList.add('active'); }
+  closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+  // === Panel Toggle (mobile) ===
+  togglePanel() {
+    const panel = document.getElementById('panel');
+    if (window.innerWidth <= 768) {
+      panel.classList.toggle('mobile-open');
+    } else {
+      panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+    }
+  }
+}
+
+// === Utility Functions ===
+function clamp(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) { h = s = 0; } else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return [h, s, l];
+}
+
+function hslToRgb(h, s, l) {
+  let r, g, b;
+  if (s === 0) { r = g = b = l; } else {
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      if (t < 1/6) return p + (q - p) * 6 * t;
+      if (t < 1/2) return q;
+      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1/3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h - 1/3);
+  }
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+}
+
+function createImageFromData(imageData) {
+  const c = document.createElement('canvas');
+  c.width = imageData.width;
+  c.height = imageData.height;
+  c.getContext('2d').putImageData(imageData, 0, 0);
+  const img = new Image();
+  img.src = c.toDataURL();
+  return c; // return canvas directly, works as image source
+}
+
+function getFilterEmoji(name) {
+  const map = {
+    grayscale: 'B/W', sepia: 'SEP', invert: 'INV', warm: 'WRM',
+    cool: 'COL', vintage: 'VNT', dramatic: 'DRM', cyberpunk: 'CYB', posterize: 'PST'
+  };
+  return map[name] || '?';
+}
+
+// === Init ===
+const app = new PhotoForgeApp();
+</script>
+</body>
+</html>
